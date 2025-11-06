@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>학생 공부 앱</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      background-color: #f0f4f8;
+      color: #333;
+    }
+    header {
+      background-color: #1a73e8;
+      color: white;
+      padding: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 24px; }
+    nav button {
+      background-color: #4285f4; border: none; color: white;
+      margin: 5px; padding: 10px 15px; border-radius: 4px;
+      cursor: pointer; font-weight: 600; transition: background-color 0.3s;
+    }
+    nav button:hover { background-color: #3367d6; }
+    main { padding: 20px; }
+    .section {
+      display: none; background-color: white; padding: 20px; border-radius: 6px;
+      box-shadow: 0 2px 5px rgb(0 0 0 / 0.1); max-width: 700px; margin: 20px auto;
+    }
+    .section.active { display: block; }
+    #timer-display {
+      font-size: 48px; text-align: center; margin: 20px 0; font-weight: bold;
+    }
+    #motivation-quote { margin-top: 20px; font-style: italic; color: #555; min-height: 40px; }
+    .goods-list {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 15px;
+    }
+    .good-item {
+      background-color: #e3f2fd; border-radius: 6px; padding: 10px; text-align: center;
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+    }
+    .good-item button {
+      margin-top: 10px; background-color: #1a73e8; border: none; color: white;
+      padding: 5px 10px; border-radius: 4px; cursor: pointer;
+    }
+    .good-item button:disabled { background-color: #999; cursor: not-allowed; }
+    #friends-list, #owned-goods-list { list-style: none; padding-left: 0; }
+    #friends-list li { background: #e8f0fe; padding: 8px 12px; margin-bottom: 6px; border-radius: 4px; }
+    #owned-goods-list li { background: #fce8e6; padding: 6px 10px; margin-bottom: 5px; border-radius: 4px; }
+    input[type="text"], input[type="password"] {
+      width: 100%; padding: 10px 8px; margin: 8px 0 15px 0; border-radius: 4px; border: 1px solid #ccc;
+    }
+    button { font-size: 14px; }
+    #login-message { margin-top: 10px; color: red; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>학생 공부 앱</h1>
+    <nav>
+      <button id="timer-btn">타이머</button>
+      <button id="graduates-btn">졸업생 이야기</button>
+      <button id="goods-btn">대학 굿즈 상점</button>
+      <button id="friends-btn">친구 추가</button>
+      <button id="mypage-btn">마이페이지</button>
+      <button id="login-btn">로그인</button>
+      <button id="logout-btn" style="display:none;">로그아웃</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="timer-section" class="section active">
+      <h2>공부 타이머</h2>
+      <div id="timer-display">00:00:00</div>
+      <button id="start-timer">시작</button>
+      <button id="stop-timer" disabled>멈춤</button>
+      <div id="motivation-quote"></div>
+    </section>
+
+    <section id="graduates-section" class="section">
+      <h2>졸업생 이야기</h2>
+      <ul id="graduates-list"></ul>
+    </section>
+
+    <section id="goods-section" class="section">
+      <h2>대학 굿즈 상점</h2>
+      <div id="goods-list" class="goods-list"></div>
+      <div>내 포인트: <span id="points-display">0</span> 포인트</div>
+    </section>
+
+    <section id="friends-section" class="section">
+      <h2>친구 추가</h2>
+      <input type="text" id="friend-name-input" placeholder="친구 이름 입력" />
+      <button id="add-friend-btn">친구 추가</button>
+      <ul id="friends-list"></ul>
+    </section>
+
+    <section id="mypage-section" class="section">
+      <h2>마이페이지</h2>
+      <div>총 공부 시간: <span id="total-study-time">00:00:00</span></div>
+      <div>포인트: <span id="mypage-points">0</span></div>
+      <div id="goal-status">30분마다 50포인트 보상이 자동으로 지급됩니다.</div>
+      <h3>구매한 굿즈</h3>
+      <ul id="owned-goods-list"></ul>
+    </section>
+
+    <section id="login-section" class="section">
+      <h2>로그인 / 회원가입</h2>
+      <input type="text" id="login-username" placeholder="아이디 입력" />
+      <input type="password" id="login-password" placeholder="비밀번호 입력" />
+      <button id="login-submit-btn">로그인</button>
+      <button id="signup-submit-btn">회원가입</button>
+      <div id="login-message"></div>
+    </section>
+  </main>
+
+  <script>
+    // ===== 전역 상태 =====
+    let studyTimer = null;
+    let totalStudySeconds = 0;
+    let timerRunning = false;
+    let currentUser = null;
+    let usersDB = {};
+    let points = 0;
+
+    const sections = document.querySelectorAll(".section");
+    const timerDisplay = document.getElementById("timer-display");
+    const startBtn = document.getElementById("start-timer");
+    const stopBtn = document.getElementById("stop-timer");
+    const pointsDisplayEl = document.getElementById("points-display");
+
+    function showSection(id) {
+      sections.forEach(sec => sec.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+
+    document.getElementById("timer-btn").onclick = () => showSection("timer-section");
+    document.getElementById("graduates-btn").onclick = () => showSection("graduates-section");
+    document.getElementById("goods-btn").onclick = () => showSection("goods-section");
+    document.getElementById("friends-btn").onclick = () => showSection("friends-section");
+    document.getElementById("mypage-btn").onclick = () => showSection("mypage-section");
+    document.getElementById("login-btn").onclick = () => showSection("login-section");
+
+    // ===== 타이머 기능 =====
+    function updateTimerDisplay() {
+      const h = String(Math.floor(totalStudySeconds / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalStudySeconds % 3600) / 60)).padStart(2, "0");
+      const s = String(totalStudySeconds % 60).padStart(2, "0");
+      timerDisplay.textContent = `${h}:${m}:${s}`;
+    }
+
+    function updatePointsDisplay() {
+      pointsDisplayEl.textContent = points;
+    }
+
+    startBtn.onclick = () => {
+      if (timerRunning) return;
+      timerRunning = true;
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      studyTimer = setInterval(() => {
+        totalStudySeconds++;
+        updateTimerDisplay();
+        if (totalStudySeconds % 60 === 0) {
+          points += 10;
+          updatePointsDisplay();
+        }
+      }, 1000);
+    };
+
+    stopBtn.onclick = () => {
+      timerRunning = false;
+      clearInterval(studyTimer);
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+    };
+
+    updateTimerDisplay();
+    updatePointsDisplay();
+  </script>
+</body>
+</html>
